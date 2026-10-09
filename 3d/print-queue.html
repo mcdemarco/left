@@ -115,10 +115,17 @@ const SETTINGS_KEY = "print-queue-settings";
 const ALL_VIEW_ORDER = ["Queued","Printing","Paused","Blocked","Modeling","Idea","Done"];
 
 function loadSettings() {
-  try { const r = localStorage.getItem(SETTINGS_KEY); return r ? JSON.parse(r) : {}; } catch { return {}; }
+  try {
+    const match = document.cookie.split("; ").find(r => r.startsWith(SETTINGS_KEY + "="));
+    return match ? JSON.parse(decodeURIComponent(match.split("=").slice(1).join("="))) : {};
+  } catch { return {}; }
 }
 function saveSettings(s) {
-  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch {}
+  try {
+    const expires = new Date();
+    expires.setFullYear(expires.getFullYear() + 2);
+    document.cookie = `${SETTINGS_KEY}=${encodeURIComponent(JSON.stringify(s))};expires=${expires.toUTCString()};path=/;SameSite=Strict`;
+  } catch {}
 }
 
 let settings = loadSettings(); // { token, gistId }
@@ -245,6 +252,19 @@ function getDisplayed() {
     }
     return result;
   }
+  if (groupBy === "date") {
+    const sorted = [...activeJobs].sort((a,b) => new Date(b.createdAt||0) - new Date(a.createdAt||0));
+    const groups = [];
+    const seen = {};
+    for (const job of sorted) {
+      const label = job.createdAt
+        ? new Date(job.createdAt).toLocaleDateString("en-US", {month:"long", year:"numeric"})
+        : "Unknown";
+      if (!seen[label]) { seen[label] = []; groups.push({ label, key:"date:"+label, jobs: seen[label] }); }
+      seen[label].push(job);
+    }
+    return groups;
+  }
   const result = [];
   for (const status of ALL_VIEW_ORDER) {
     const group = [...activeJobs].filter(j => j.status === status)
@@ -286,6 +306,7 @@ function buildApp() {
       <button class="group-btn${groupBy==="who"?" group-btn-active":""}" data-group="who">Who</button>
       <button class="group-btn${groupBy==="location"?" group-btn-active":""}" data-group="location">Location</button>
       <button class="group-btn${groupBy==="filament"?" group-btn-active":""}" data-group="filament">Filament</button>
+      <button class="group-btn${groupBy==="date"?" group-btn-active":""}" data-group="date">Date Added</button>
     </div>` : "";
 
   return `
@@ -327,8 +348,9 @@ function buildCard(job, groupBy) {
       <div class="job-meta" style="display:flex;align-items:center;gap:0.3rem">${highPriority}<span>${esc(metaParts.join(" · "))}</span></div>
     </div>
     <div class="card-right">
-      ${(job.status !== "Archived" && state.filter !== "Archived" && !(state.filter === "All" && state.groupBy !== "status"))
-        ? `<button class="edit-btn" data-cycle="${job.id}" title="→ ${NEXT_STATUS[job.status]}" style="color:#3b82f6;font-size:0.8rem;font-weight:700;padding:0.1rem 0.3rem;border:1px solid #bfdbfe;border-radius:5px;background:#eff6ff">▶</button>`
+      ${(job.status !== "Archived" && job.status !== "Done" && state.filter !== "Archived" && !(state.filter === "All" && state.groupBy !== "status"))
+        ? `<button class="edit-btn" data-cycle="${job.id}" title="→ ${NEXT_STATUS[job.status]}" style="color:#3b82f6;font-size:0.8rem;font-weight:700;padding:0.1rem 0.3rem;border:1px solid #bfdbfe;border-radius:5px;background:#eff6ff">▶</button>
+           ${job.status === "Queued" ? `<button class="edit-btn" data-done="${job.id}" title="→ Done" style="color:#16a34a;font-size:0.8rem;font-weight:700;padding:0.1rem 0.3rem;border:1px solid #bbf7d0;border-radius:5px;background:#f0fdf4">▶▶</button>` : ""}`
         : `<span style="font-size:0.68rem;font-weight:600;padding:0.15rem 0.45rem;border-radius:20px;background:${(STATUS_STYLE[job.status]||STATUS_STYLE['Idea']).bg};color:${(STATUS_STYLE[job.status]||STATUS_STYLE['Idea']).text}">${job.status}</span>`}
       <button class="edit-btn" data-edit="${job.id}" title="Edit">✏️</button>
     </div>
@@ -522,7 +544,7 @@ function attachEvents() {
           showToast("Found existing Gist!");
           // Fetch data from it
           const jobs = await fetchFromGist();
-          if (jobs) { state.jobs = jobs; saveJobs(jobs); render(); }
+          if (jobs) { state.jobs = jobs; appReady = false; saveJobs(jobs); appReady = true; render(); }
         } else {
           showToast("Token saved — Gist will be created on first sync.");
         }
@@ -541,6 +563,8 @@ function attachEvents() {
   }
   document.querySelectorAll("[data-cycle]").forEach(btn =>
     btn.addEventListener("click", e => { e.stopPropagation(); cycleStatus(+btn.dataset.cycle); }));
+  document.querySelectorAll("[data-done]").forEach(btn =>
+    btn.addEventListener("click", e => { e.stopPropagation(); skipToDone(+btn.dataset.done); }));
   document.querySelectorAll("[data-edit]").forEach(btn =>
     btn.addEventListener("click", () => {
       const job = state.jobs.find(j => j.id === +btn.dataset.edit);
@@ -636,6 +660,15 @@ function cycleStatus(id) {
 }
 
 function closeSettings() { state.showSettings = false; render(); }
+
+function skipToDone(id) {
+  state.jobs = state.jobs.map(j => {
+    if (j.id !== id) return j;
+    const sortOrders = {...(j.sortOrders||{}), Done: state.jobs.filter(x=>x.status==="Done").length};
+    return {...j, status:"Done", doneAt: new Date().toISOString(), sortOrders};
+  });
+  saveJobs(state.jobs); render();
+}
 
 async function fetchFromGist() {
   if (!settings.token || !settings.gistId) return null;
