@@ -138,7 +138,7 @@ const NEXT_STATUS = {
   "Idea":"Modeling","Modeling":"Queued","Blocked":"Queued",
   "Queued":"Printing","Printing":"Done","Done":"Queued","Paused":"Queued","Archived":"Queued"
 };
-const LOC_ICON = {MakerWorld:"🌍",Printables:"📦",Thingiverse:"🎲","My Computer":"💾","In My Head":"🧠",Other:"📍"};
+const LOC_ICON = {}; // icons removed; location shown as text
 
 const defaultJob = () => ({
   id:null, name:"", category:CATEGORIES[0], location:LOCATIONS[0],
@@ -147,6 +147,7 @@ const defaultJob = () => ({
   notes:"", printHours:"", plates:"", createdAt:null
 });
 
+let appReady = false;
 let state = { jobs: loadJobs(), filter: "All", groupBy: "status", modal: null, toast: "", showSettings: false };
 
 // Auto-archive on startup
@@ -171,17 +172,21 @@ if (settings.token && settings.gistId) {
     if (jobs) { state.jobs = jobs; }
     autoArchive();
     saveJobs(state.jobs);
+    appReady = true;
     render();
   });
 } else {
   autoArchive();
+  appReady = true;
 }
 
 function loadJobs() {
   try { const r = localStorage.getItem(STORAGE_KEY); return r ? JSON.parse(r) : []; } catch { return []; }
 }
+
 function saveJobs(jobs) {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(jobs)); } catch {}
+  if (appReady && settings.token && settings.gistId) { syncStatus = "dirty"; }
 }
 
 function getDisplayed() {
@@ -210,6 +215,36 @@ function getDisplayed() {
     }
     return result;
   }
+  if (groupBy === "who") {
+    const names = [...new Set(activeJobs.map(j => j.forWho||""))].sort((a,b) => {
+      if (!a) return 1; if (!b) return -1; return a.localeCompare(b);
+    });
+    const result = [];
+    for (const name of names) {
+      const group = activeJobs.filter(j => (j.forWho||"") === name);
+      if (group.length) result.push({ label: name || "Unassigned", key: "who:"+name, jobs: group });
+    }
+    return result;
+  }
+  if (groupBy === "location") {
+    const result = [];
+    for (const loc of LOCATIONS) {
+      const group = activeJobs.filter(j => j.location === loc);
+      if (group.length) result.push({ label: loc, key: "loc:"+loc, jobs: group });
+    }
+    // catch any jobs with a location not in LOCATIONS
+    const other = activeJobs.filter(j => !LOCATIONS.includes(j.location));
+    if (other.length) result.push({ label: "Other", key: "loc:other", jobs: other });
+    return result;
+  }
+  if (groupBy === "filament") {
+    const result = [];
+    for (const ft of FILAMENT_TYPES) {
+      const group = activeJobs.filter(j => (j.filamentType||"PLA") === ft);
+      if (group.length) result.push({ label: ft, key: "fil:"+ft, jobs: group });
+    }
+    return result;
+  }
   const result = [];
   for (const status of ALL_VIEW_ORDER) {
     const group = [...activeJobs].filter(j => j.status === status)
@@ -234,20 +269,23 @@ function buildApp() {
       for (const group of displayed) {
         const st = group.status ? STATUS_STYLE[group.status] : null;
         listHTML += `<div class="status-group-header" style="color:${st?st.dot:"#94a3b8"}">${group.label}</div>`;
-        listHTML += group.jobs.map(buildCard).join("");
+        listHTML += group.jobs.map(j => buildCard(j, groupBy)).join("");
       }
     }
   } else {
     listHTML = displayed.length === 0
       ? `<div class="empty">No ${filter} jobs.</div>`
-      : displayed.map(buildCard).join("");
+      : displayed.map(j => buildCard(j, groupBy)).join("");
   }
 
   const groupToggle = (filter === "All") ? `
     <div class="group-toggle">
-      <button class="group-btn${groupBy==="status"?" group-btn-active":""}" data-group="status">By Status</button>
-      <button class="group-btn${groupBy==="category"?" group-btn-active":""}" data-group="category">By Category</button>
-      <button class="group-btn${groupBy==="priority"?" group-btn-active":""}" data-group="priority">By Priority</button>
+      <button class="group-btn${groupBy==="status"?" group-btn-active":""}" data-group="status">Status</button>
+      <button class="group-btn${groupBy==="category"?" group-btn-active":""}" data-group="category">Category</button>
+      <button class="group-btn${groupBy==="priority"?" group-btn-active":""}" data-group="priority">Priority</button>
+      <button class="group-btn${groupBy==="who"?" group-btn-active":""}" data-group="who">Who</button>
+      <button class="group-btn${groupBy==="location"?" group-btn-active":""}" data-group="location">Location</button>
+      <button class="group-btn${groupBy==="filament"?" group-btn-active":""}" data-group="filament">Filament</button>
     </div>` : "";
 
   return `
@@ -268,13 +306,15 @@ function buildApp() {
     ${state.showSettings ? buildSettings() : ""}`;
 }
 
-function buildCard(job) {
+function buildCard(job, groupBy) {
   const colors = job.filamentColors || [];
-  const metaParts = [job.category];
-  if (job.filamentType) metaParts.push(job.filamentType);
-  if (job.forWho) metaParts.push(`for ${job.forWho}`);
+  const metaParts = [];
+  if (groupBy !== "category") metaParts.push(job.category);
+  if (groupBy !== "filament" && job.filamentType) metaParts.push(job.filamentType);
+  if (groupBy !== "who" && job.forWho) metaParts.push(`for ${job.forWho}`);
   if (job.printHours) metaParts.push(`⏱${job.printHours}h`);
   if (job.plates) metaParts.push(`🗂${job.plates}p`);
+  if (groupBy !== "location" && job.location) metaParts.push(job.location);
 
   const highPriority = job.priority === "High"
     ? `<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#ef4444;flex-shrink:0;margin-top:1px"></span>` : "";
@@ -287,7 +327,7 @@ function buildCard(job) {
       <div class="job-meta" style="display:flex;align-items:center;gap:0.3rem">${highPriority}<span>${esc(metaParts.join(" · "))}</span></div>
     </div>
     <div class="card-right">
-      ${(job.status !== "Archived" && state.filter !== "Archived" && !(state.filter === "All" && (state.groupBy === "category" || state.groupBy === "priority")))
+      ${(job.status !== "Archived" && state.filter !== "Archived" && !(state.filter === "All" && state.groupBy !== "status"))
         ? `<button class="edit-btn" data-cycle="${job.id}" title="→ ${NEXT_STATUS[job.status]}" style="color:#3b82f6;font-size:0.8rem;font-weight:700;padding:0.1rem 0.3rem;border:1px solid #bfdbfe;border-radius:5px;background:#eff6ff">▶</button>`
         : `<span style="font-size:0.68rem;font-weight:600;padding:0.15rem 0.45rem;border-radius:20px;background:${(STATUS_STYLE[job.status]||STATUS_STYLE['Idea']).bg};color:${(STATUS_STYLE[job.status]||STATUS_STYLE['Idea']).text}">${job.status}</span>`}
       <button class="edit-btn" data-edit="${job.id}" title="Edit">✏️</button>
@@ -347,6 +387,7 @@ function syncStatusIcon() {
   if (!settings.token) return "☁️";
   if (syncStatus === "syncing") return "⏳";
   if (syncStatus === "synced") return "✓";
+  if (syncStatus === "dirty") return "🔴";
   if (syncStatus === "error") return "⚠️";
   if (syncStatus === "offline") return "📵";
   return "☁️";
@@ -388,8 +429,7 @@ function attachDrag() {
 }
 
 function onDragStart(e) {
-  if (state.groupBy === "category" && state.filter === "All") return;
-  if (state.groupBy === "priority" && state.filter === "All") return;
+  if (state.filter === "All" && state.groupBy !== "status") return;
   const isTouching = e.type === "touchstart";
   const point = isTouching ? e.touches[0] : e;
   const card = e.currentTarget.closest(".job-card");
@@ -654,7 +694,6 @@ async function handleSync() {
     }
     syncStatus = "synced";
     showToast("Synced!");
-    setTimeout(() => { syncStatus = "idle"; render(); }, 5000);
   } catch(e) {
     syncStatus = navigator.onLine ? "error" : "offline";
     showToast(navigator.onLine ? "Sync failed" : "Offline");
