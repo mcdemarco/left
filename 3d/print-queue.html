@@ -343,7 +343,8 @@ function buildCard(job, groupBy) {
   const highPriority = job.priority === "High"
     ? `<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#ef4444;flex-shrink:0;margin-top:1px"></span>` : "";
 
-  return `<div class="job-card" data-id="${job.id}" data-status="${job.status}">
+  const isDoneInGroupedView = job.status === "Done" && groupBy !== "status";
+  return `<div class="job-card" data-id="${job.id}" data-status="${job.status}"${isDoneInGroupedView ? ` style="opacity:0.45"` : ""}>
     <span class="drag-handle" data-drag-handle="${job.id}">⠿</span>
     <div class="color-dots">${colors.map(c=>`<div class="color-dot" style="background:${c};border:1px solid rgba(0,0,0,.08)"></div>`).join("")}</div>
     <div class="card-body">

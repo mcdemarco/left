@@ -24,6 +24,4 @@ My app.net app [Paste](http://paste.mcdemarco.net) is a pinboard-style app that 
 
 My last app.net app, [Market Bucket](http://market-bucket.mcdemarco.net), is a shopping list app that I still use today on pnut.io.  I also wrote a simpler app.net app, [Crick Ticker](http://crick-ticker.mcdemarco.net/), for setting stream markers on Alpha, the app.net microblogging service, which I haven't ported to pnut.io, so it does nothing at the moment.
 
-I wrote a reading tool, a [bicolorization bookmarklet](/bicolorize/), along with some revisions to an existing bicolored Tetris game, intended for use with anaglyph glasses.  As usual, there are more details [in the blog](/blog/2014/10/26/bicolorize/).
-
-I've also made some [bookmarklets](/tools/colourlets/) for the ColourLovers website, and enough other games and gaming tools that they deserve [their own page](/games/).
+I wrote a reading tool, a [bicolorization bookmarklet](/bicolorize/), along with some revisions to an existing bicolored Tetris game, intended for use with anaglyph glasses.  As usual, there are more details [in the blog](/blog/2014/10/26/bicolorize/).  I also made some [bookmarklets](/tools/colourlets/) for the ColourLovers website.

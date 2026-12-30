@@ -13,6 +13,16 @@
   <link href="lib/bootstrap/bootstrap.min.css" rel="stylesheet">
   <link href="lib/twt/twt.min.css" rel="stylesheet">
   <link href="css/application.min.css" rel="stylesheet">
+
+  <script>
+document.addEventListener("error", function (e) {
+  const img = e.target;
+  if (img.tagName === "IMG" &&
+      /twimg\.com\/profile_images\/315693380\/buddy_me_normal\.png$/.test(img.src)) {
+    img.src = "img/buddy_me_normal.png";
+  }
+}, true);
+  </script>
   
 </head>
 

@@ -100,12 +100,22 @@
 
     <section class="sections">
       <ul id="mainMenu">
+	<li><a href="/apps/">apps</a>
+	{% if page.menu == 'apps' %}
+	<ul>
+	  <li><a href="/apps/puzzles/">puzzles</a></li>
+	  <li><a href="/games/">games</a></li>
+	  <li><a href="/tools/">writing</a></li>
+	</ul>
+	{% endif %}
+	</li>
 	<li><a href="/bio/">bio</a>
 	{% if page.menu == 'bio' %}
 	<ul>
 	  <li><a href="/bio/biblio.html">bibliography</a></li>
 	  <li><a href="/fiction/">fiction</a></li>
 	  <li><a href="/filk/">filk</a></li>
+          <li><a href="/gkc/" title="G. K. Chesterton">gkc</a>
 	</ul>
 	{% endif %}
 	</li>
@@ -131,7 +141,6 @@
 	</ul>
 	{% endif %}
 	</li>
-	<li><a href="/gkc/" title="G. K. Chesterton">gkc</a>
 	{% if page.menu == 'gkc' %}
 	<ul>
 	  <li><a href="/gkc/quotes/">quotes</a></li>

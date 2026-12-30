@@ -18,3 +18,7 @@ There is only one diameter of Orbital for any pair of gravity and day length req
 Though Orbitals are big, they're not dumb in the ancient abandoned BDO sense; they are an ongoing project of a living civilization.  For more about the Culture and how they build their Orbitals, see Banks' essay "[A Few Notes on The Culture](http://cultureandempire.com/html/culture.html)."
 
 <a class="amafflink" href="https://www.amazon.com/Consider-Phlebas/dp/B008C0G79I/ref=as_li_ss_il?_encoding=UTF8&qid=&sr=&linkCode=li2&tag=mcdema-20&linkId=5b4c7e95442e606641d1013409d47169" target="_blank">Consider Phlebas</a>
+
+### Update
+
+Check out Daniel Drucker's [Orbital simulator](https://3e.org/orbital/).
